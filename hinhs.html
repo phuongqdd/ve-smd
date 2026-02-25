@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sigmoid Activation</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0e0e10; --surface: #1a1a1d; --surface2: #222226;
+    --border: #2e2e34; --pink: #ff3e6c; --pink-dim: rgba(255,62,108,0.15);
+    --cyan: #00f5c4; --cyan-dim: rgba(0,245,196,0.12);
+    --amber: #ffb347; --amber-dim: rgba(255,179,71,0.1);
+    --text: #e8e8ec; --muted: #6b6b78;
+    --mono: 'Space Mono', monospace; --sans: 'Syne', sans-serif;
+  }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--sans);
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; padding: 2rem 1rem 4rem;
+  }
+  header {
+    width: 100%; max-width: 900px; display: flex; align-items: center;
+    gap: 0.75rem; margin-bottom: 1.75rem;
+  }
+  .header-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: var(--pink-dim); border: 1px solid var(--pink);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .header-icon svg { width: 18px; height: 18px; stroke: var(--pink); }
+  .header-text h1 { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
+  .header-text p  { font-size: 0.78rem; color: var(--muted); margin-top: 1px; font-family: var(--mono); }
+  .card {
+    width: 100%; max-width: 900px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+  }
+  .slider-bar {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.9rem 1.25rem; border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .slider-bar svg { width: 18px; height: 18px; stroke: var(--muted); flex-shrink: 0; }
+  input[type=range] {
+    flex: 1; -webkit-appearance: none; height: 6px; border-radius: 999px;
+    outline: none; cursor: pointer;
+    background: linear-gradient(to right, var(--pink) var(--pct,50%), #3a3a42 var(--pct,50%));
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--pink);
+    box-shadow: 0 0 8px var(--pink); cursor: pointer;
+  }
+  .slider-val { font-family: var(--mono); font-size: 0.95rem; color: var(--pink); width: 52px; text-align: right; }
+  .body { display: grid; grid-template-columns: 1fr 230px; min-height: 420px; }
+  .canvas-wrap { padding: 1.25rem 1rem 1rem 1rem; border-right: 1px solid var(--border); }
+  canvas { display: block; width: 100%; }
+  .side { display: flex; flex-direction: column; }
+  .panel {
+    flex: 1; padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; justify-content: center; gap: 0.5rem;
+  }
+  .panel:last-child { border-bottom: none; }
+  .panel-label { font-family: var(--mono); font-size: 0.6rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .panel.input { border-left: 3px solid var(--border); }
+  .panel.act   { border-left: 3px solid var(--pink); background: var(--pink-dim); }
+  .panel.grad  { border-left: 3px solid var(--cyan); background: var(--cyan-dim); }
+  .panel-eq { display: flex; align-items: baseline; justify-content: space-between; }
+  .panel-sym { font-family: var(--mono); font-size: 0.85rem; color: var(--muted); }
+  .panel-num { font-family: var(--mono); font-size: 1.4rem; font-weight: 700; letter-spacing: -0.03em; }
+  .panel.input .panel-num { color: var(--text); }
+  .panel.act   .panel-num { color: var(--pink); }
+  .panel.grad  .panel-num { color: var(--cyan); }
+
+  /* Warning panel */
+  .panel.warn {
+    border-left: 3px solid var(--amber);
+    background: var(--amber-dim);
+    overflow: hidden;
+    max-height: 0;
+    padding-top: 0; padding-bottom: 0;
+    opacity: 0;
+    transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
+  }
+  .panel.warn.show {
+    max-height: 200px;
+    opacity: 1;
+    padding-top: 1rem; padding-bottom: 1rem;
+  }
+  .warn-title {
+    font-family: var(--mono); font-size: 0.62rem; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber);
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .warn-title svg { width: 12px; height: 12px; stroke: var(--amber); flex-shrink: 0; }
+  .warn-desc { font-family: var(--mono); font-size: 0.62rem; color: #c9966a; line-height: 1.6; margin-top: 0.35rem; }
+
+  @media (max-width: 600px) {
+    .body { grid-template-columns: 1fr; }
+    .canvas-wrap { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+  </div>
+  <div class="header-text">
+    <h1>Sigmoid Activation</h1>
+    <p>Visualizing non-linearity and gradient saturation</p>
+  </div>
+</header>
+
+<div class="card">
+  <div class="slider-bar">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+      <circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>
+    </svg>
+    <input type="range" id="xSlider" min="-6" max="6" step="0.01" value="0">
+    <div class="slider-val" id="sliderVal">0.0</div>
+  </div>
+
+  <div class="body">
+    <div class="canvas-wrap">
+      <canvas id="cv"></canvas>
+    </div>
+    <div class="side">
+      <div class="panel input">
+        <div class="panel-label">Input (Logit)</div>
+        <div class="panel-eq">
+          <span class="panel-sym">x =</span>
+          <span class="panel-num" id="valX">0.00</span>
+        </div>
+      </div>
+      <div class="panel act">
+        <div class="panel-label">Activation</div>
+        <div class="panel-eq">
+          <span class="panel-sym">σ(x) =</span>
+          <span class="panel-num" id="valSigma">0.5000</span>
+        </div>
+      </div>
+      <div class="panel grad">
+        <div class="panel-label">Gradient</div>
+        <div class="panel-eq">
+          <span class="panel-sym">σ′(x) =</span>
+          <span class="panel-num" id="valGrad">0.2500</span>
+        </div>
+      </div>
+      <div class="panel warn" id="warnPanel">
+        <div class="warn-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span id="warnTitle">Vanishing Gradient</span>
+        </div>
+        <div class="warn-desc" id="warnDesc"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const X_MIN = -6, X_MAX = 6;
+  function sigmoid(x)     { return 1 / (1 + Math.exp(-x)); }
+  function sigmoidGrad(x) { const s = sigmoid(x); return s * (1 - s); }
+
+  const canvas    = document.getElementById('cv');
+  const ctx       = canvas.getContext('2d');
+  const slider    = document.getElementById('xSlider');
+  const warnPanel = document.getElementById('warnPanel');
+
+  function draw(xVal) {
+    const DPR = window.devicePixelRatio || 1;
+    const W   = canvas.parentElement.clientWidth - 32;
+    const H   = Math.round(W * 0.52);
+    canvas.width  = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width  = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.scale(DPR, DPR);
+
+    const L = 36, R = W - 12, T = 16, B = H - 26;
+
+    // Helper mappings — strictly based on L/R bounds
+    const mx = x => L + ((x - X_MIN) / (X_MAX - X_MIN)) * (R - L);
+    const my = y => B - y * (B - T);
+
+    ctx.clearRect(0, 0, W, H);
+
+    // ── Saturation zones (|x| > 3) ──
+    const satL = mx(-3.5);
+    const satR = mx(3.5);
+    ctx.fillStyle = 'rgba(255,179,71,0.06)';
+    ctx.fillRect(L, T, satL - L, B - T);
+    ctx.fillRect(satR, T, R - satR, B - T);
+
+    // Zone border lines
+    ctx.strokeStyle = 'rgba(255,179,71,0.18)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(satL, T); ctx.lineTo(satL, B); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(satR, T); ctx.lineTo(satR, B); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Zone labels
+    ctx.fillStyle = 'rgba(255,179,71,0.45)';
+    ctx.font = `8px 'Space Mono', monospace`;
+    ctx.textAlign = 'center';
+    const leftMid  = (L + satL) / 2;
+    const rightMid = (satR + R) / 2;
+    ctx.fillText('VANISHING', leftMid, T + 13);
+    ctx.fillText('GRADIENT', leftMid, T + 23);
+    ctx.fillText('VANISHING', rightMid, T + 13);
+    ctx.fillText('GRADIENT', rightMid, T + 23);
+
+    // ── Grid ──
+    ctx.strokeStyle = '#2a2a30'; ctx.lineWidth = 1;
+    [0, 0.25, 0.5, 0.75, 1].forEach(y => {
+      const cy = my(y);
+      ctx.beginPath(); ctx.moveTo(L, cy); ctx.lineTo(R, cy); ctx.stroke();
+    });
+    [-6,-4,-2,0,2,4,6].forEach(x => {
+      const cx = mx(x);
+      ctx.beginPath(); ctx.moveTo(cx, T); ctx.lineTo(cx, B); ctx.stroke();
+    });
+
+    // ── Axis labels ──
+    ctx.fillStyle = '#4a4a56';
+    ctx.font = `10px 'Space Mono', monospace`;
+    ctx.textAlign = 'right';
+    [0, 0.5, 1].forEach(y => { ctx.fillText(y, L - 4, my(y) + 4); });
+    ctx.textAlign = 'center';
+    [-6,-4,-2,0,2,4,6].forEach(x => {
+      ctx.fillText(x > 0 ? '+'+x : x, mx(x), B + 14);
+    });
+
+    // ── Sigmoid fill ──
+    ctx.beginPath();
+    for (let px = L; px <= R; px++) {
+      const x  = X_MIN + ((px - L) / (R - L)) * (X_MAX - X_MIN);
+      const cy = my(sigmoid(x));
+      px === L ? ctx.moveTo(px, cy) : ctx.lineTo(px, cy);
+    }
+    ctx.lineTo(R, B); ctx.lineTo(L, B); ctx.closePath();
+    const grad = ctx.createLinearGradient(0, T, 0, B);
+    grad.addColorStop(0, 'rgba(255,62,108,0.38)');
+    grad.addColorStop(1, 'rgba(255,62,108,0.0)');
+    ctx.fillStyle = grad; ctx.fill();
+
+    // ── Sigmoid curve ──
+    ctx.beginPath();
+    for (let px = L; px <= R; px++) {
+      const x  = X_MIN + ((px - L) / (R - L)) * (X_MAX - X_MIN);
+      const cy = my(sigmoid(x));
+      px === L ? ctx.moveTo(px, cy) : ctx.lineTo(px, cy);
+    }
+    ctx.strokeStyle = '#ff3e6c'; ctx.lineWidth = 2.5;
+    ctx.shadowColor = 'rgba(255,62,108,0.55)'; ctx.shadowBlur = 9;
+    ctx.stroke(); ctx.shadowBlur = 0;
+
+    // ── Tangent ──
+    const sx = sigmoid(xVal), gx = sigmoidGrad(xVal);
+    const ts = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(mx(xVal - ts), my(sx - gx * ts));
+    ctx.lineTo(mx(xVal + ts), my(sx + gx * ts));
+    ctx.strokeStyle = 'rgba(0,245,196,0.65)'; ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+
+    // ── Vertical dashed ──
+    const dotX = mx(xVal), dotY = my(sx);
+    ctx.beginPath(); ctx.moveTo(dotX, dotY); ctx.lineTo(dotX, B);
+    ctx.strokeStyle = 'rgba(255,62,108,0.35)'; ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+
+    // ── Dot ──
+    ctx.beginPath(); ctx.arc(dotX, dotY, 7, 0, Math.PI*2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.beginPath(); ctx.arc(dotX, dotY, 5, 0, Math.PI*2);
+    ctx.fillStyle = '#ff3e6c'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  function update() {
+    const x = parseFloat(slider.value);
+    const pct = ((x - X_MIN) / (X_MAX - X_MIN)) * 100;
+    slider.style.setProperty('--pct', pct + '%');
+
+    document.getElementById('sliderVal').textContent = x.toFixed(1);
+    document.getElementById('valX').textContent      = x.toFixed(2);
+    document.getElementById('valSigma').textContent  = sigmoid(x).toFixed(4);
+    document.getElementById('valGrad').textContent   = sigmoidGrad(x).toFixed(4);
+
+    const g = sigmoidGrad(x);
+    if (Math.abs(x) > 3) {
+      warnPanel.classList.add('show');
+      document.getElementById('warnTitle').textContent = x < 0
+        ? '⚠ Vanishing Gradient — Left'
+        : '⚠ Vanishing Gradient — Right';
+      document.getElementById('warnDesc').textContent = x < 0
+        ? `x ≪ 0 → σ′ ≈ ${g.toFixed(5)}. Output → 0. Neuron is "dead" — backprop carries near-zero signal.`
+        : `x ≫ 0 → σ′ ≈ ${g.toFixed(5)}. Output → 1. Gradient vanishes — weights barely receive updates.`;
+    } else {
+      warnPanel.classList.remove('show');
+    }
+
+    draw(x);
+  }
+
+  slider.addEventListener('input', update);
+  window.addEventListener('resize', update);
+  update();
+</script>
+</body>
+</html>
